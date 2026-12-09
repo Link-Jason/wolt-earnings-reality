@@ -622,7 +622,13 @@ function Results({
         />
       </dl>
 
-      <div className="px-4 py-4 sm:px-5">
+<p className="border-b border-line px-4 py-3 text-xs leading-5 text-muted sm:px-5">
+  Active hours count only time spent completing deliveries. Online hours
+  also include waiting between orders. Gross per online hour shows what
+  your time online earns on average.
+</p>
+
+<div className="px-4 py-4 sm:px-5">
         <p className="text-xs leading-5 text-muted">
           Per shift: {formatQuantity(result.hoursOnlinePerShift)} h online,{" "}
           {formatQuantity(result.activeHoursPerShift)} h active. Month:{" "}
