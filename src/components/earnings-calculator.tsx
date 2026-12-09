@@ -5,6 +5,7 @@ import { NumberField } from "@/components/number-field";
 import { ProvenanceTag } from "@/components/provenance-tag";
 import {
   VEHICLE_RATES,
+  WEEKS_PER_MONTH,
   calculate,
   formatEuro,
   formatPercent,
@@ -81,8 +82,8 @@ export function EarningsCalculator() {
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-muted">
-            These names only choose which inputs the estimate uses. They are not
-            a checked statement of Finnish law or of a courier contract.
+            These options choose which inputs the estimate uses. They are not a
+            checked statement of Finnish law or of a courier contract.
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <ModeOption
@@ -90,7 +91,7 @@ export function EarningsCalculator() {
               value="2027"
               checked={draft.regime === "2027"}
               title="2027 rules"
-              detail="Wage income"
+              detail="Wage-income arrangement"
               onSelect={() => patch({ regime: "2027" })}
             />
             <ModeOption
@@ -98,7 +99,7 @@ export function EarningsCalculator() {
               value="2026"
               checked={draft.regime === "2026"}
               title="2026 rules"
-              detail="Self-employed / business"
+              detail="Business / invoicing arrangement"
               onSelect={() => patch({ regime: "2026" })}
             />
           </div>
@@ -126,7 +127,9 @@ export function EarningsCalculator() {
               suffix="days"
               max={7}
               warning={
-                result.daysClamped ? "The estimate counts 7 days per week." : undefined
+                result.daysClamped
+                  ? "The estimate counts 7 days per week."
+                  : undefined
               }
             />
             <NumberField
@@ -149,7 +152,7 @@ export function EarningsCalculator() {
               hint={
                 draft.overrideActiveHours
                   ? "Ignored while active hours are overridden."
-                  : `Active hours used: ${formatQuantity(result.activeHoursFromMinutes)} h per shift (deliveries × minutes ÷ 60).`
+                  : `Calculated active hours: ${formatQuantity(result.activeHoursFromMinutes)} h per shift (deliveries × minutes ÷ 60).`
               }
             />
             <Switch
@@ -163,7 +166,9 @@ export function EarningsCalculator() {
                   id="active-hours"
                   label="Active hours per shift"
                   value={draft.activeHoursPerShift}
-                  onChange={(activeHoursPerShift) => patch({ activeHoursPerShift })}
+                  onChange={(activeHoursPerShift) =>
+                    patch({ activeHoursPerShift })
+                  }
                   tag="assumption"
                   suffix="h"
                 />
@@ -236,7 +241,9 @@ export function EarningsCalculator() {
 
         <section className="border border-line bg-panel p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold tracking-tight">Vehicle costs</h2>
+            <h2 className="text-base font-semibold tracking-tight">
+              Vehicle costs
+            </h2>
             <ProvenanceTag kind="illustrative" />
           </div>
           <p className="mt-2 text-sm leading-6 text-muted">
@@ -490,14 +497,16 @@ function Results({ result }: { result: Result }) {
       ? "After entered costs and estimated withholding."
       : "After entered costs and the estimated tax rate.";
 
-  const activeExceedsOnline =
-    result.activeHoursPerShift > result.hoursOnlinePerShift &&
-    result.hoursOnlinePerShift > 0;
-
   return (
-    <section className="border border-line bg-panel" aria-labelledby="results-heading">
+    <section
+      className="border border-line bg-panel"
+      aria-labelledby="results-heading"
+    >
       <div className="border-b border-line border-t-[3px] border-t-accent px-4 py-4 sm:px-5">
-        <h2 id="results-heading" className="text-base font-semibold tracking-tight">
+        <h2
+          id="results-heading"
+          className="text-base font-semibold tracking-tight"
+        >
           Results
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted">
@@ -533,24 +542,27 @@ function Results({ result }: { result: Result }) {
         <p className="text-xs leading-5 text-muted">
           Per shift: {formatQuantity(result.hoursOnlinePerShift)} h online,{" "}
           {formatQuantity(result.activeHoursPerShift)} h active. Month:{" "}
-          {formatQuantity(result.daysPerWeekUsed)} days × 52 ÷ 12 ={" "}
+          {formatQuantity(result.daysPerWeekUsed)} days ×{" "}
+          {formatQuantity(WEEKS_PER_MONTH)} weeks ={" "}
           {formatQuantity(result.shiftsPerMonth)} shifts.
         </p>
         {result.hoursOnlinePerShift <= 0 ? (
           <p className="mt-2 text-xs leading-5 text-muted">
-            Hours online are zero, so per-hour rates are omitted. Monthly gross
-            still counts the fees and tips entered.
+            Online hours per day are 0, so hourly rates depending on online
+            hours are €0.00. Monthly gross still counts the fees and tips
+            entered.
           </p>
         ) : null}
-        {result.grossPerActiveHour === null && result.hoursOnlinePerShift > 0 ? (
+        {result.activeHoursPerShift <= 0 && result.hoursOnlinePerShift > 0 ? (
           <p className="mt-2 text-xs leading-5 text-muted">
-            Active hours are zero, so gross per active hour is omitted.
+            Effective active hours are 0, so gross per active hour is €0.00.
           </p>
         ) : null}
-        {activeExceedsOnline ? (
+        {result.activeHoursClamped ? (
           <p className="mt-2 text-xs leading-5 text-muted">
-            Active hours per shift are higher than hours online. Each per-hour
-            rate uses the figure named in its label.
+            Active hours per shift ({formatQuantity(result.rawActiveHoursPerShift)}{" "}
+            h) were capped to {formatQuantity(result.hoursOnlinePerShift)} h to
+            match hours online per day.
           </p>
         ) : null}
         {result.vatApplied ? (
@@ -562,7 +574,9 @@ function Results({ result }: { result: Result }) {
       </div>
 
       <div className="border-t border-line px-4 py-5 sm:px-5">
-        <h3 className="text-sm font-medium text-ink">Estimated amount</h3>
+        <h3 className="text-sm font-medium text-ink">
+          Estimated amount after entered costs and estimated withholding
+        </h3>
         <p
           className={`mt-2 font-mono text-3xl leading-none tabular-nums sm:text-4xl ${
             result.monthlyEstimated < -0.005 ? "text-shortfall" : "text-ink"
@@ -576,18 +590,19 @@ function Results({ result }: { result: Result }) {
           <span className="px-2 text-line" aria-hidden>
             /
           </span>
-          <span className="font-mono text-base text-ink tabular-nums" data-testid="estimated-hourly">
-            {result.estimatedPerOnlineHour === null
-              ? "—"
-              : `${formatEuro(result.estimatedPerOnlineHour)} / online hour`}
+          <span
+            className="font-mono text-base text-ink tabular-nums"
+            data-testid="estimated-hourly"
+          >
+            {`${formatEuro(result.estimatedPerOnlineHour)} / online hour`}
           </span>
         </p>
         <p className="mt-3 text-sm leading-6 text-ink">{afterLabel}</p>
         {(result.monthlyYel > 0 || result.monthlyOtherExpenses > 0) &&
-        result.estimatedPerOnlineHour !== null ? (
+        result.monthlyOnlineHours > 0 ? (
           <p className="mt-2 text-xs leading-5 text-muted">
-            YEL and other monthly amounts are spread across the month&apos;s online
-            hours in the per-hour figure.
+            YEL and other monthly amounts are spread across the month&apos;s
+            online hours in the per-hour figure.
           </p>
         ) : null}
         <p className="mt-4 border-l-2 border-line pl-3 text-sm leading-6 text-muted">
@@ -603,35 +618,169 @@ function Results({ result }: { result: Result }) {
         >
           <h3 className="text-sm font-semibold text-shortfall">Shortfall</h3>
           <p className="mt-1 text-sm leading-6 text-ink">
-            Entered costs and {result.regime === "2027" ? "estimated withholding" : "estimated tax"}{" "}
+            Entered costs and{" "}
+            {result.regime === "2027"
+              ? "estimated withholding"
+              : "estimated tax"}{" "}
             exceed monthly gross by{" "}
-            <span className="font-mono tabular-nums">{formatEuro(result.shortfall)}</span>.
+            <span className="font-mono tabular-nums">
+              {formatEuro(result.shortfall)}
+            </span>
+            .
           </p>
         </div>
       ) : null}
 
       <StackedChart result={result} taxLabel={taxLabel} />
 
-      <details className="disclosure border-t border-line">
-        <summary className="cursor-pointer px-4 py-4 text-sm font-medium sm:px-5">
-          <span aria-hidden className="when-closed mr-2 text-muted">
-            ▸
-          </span>
-          <span aria-hidden className="when-open mr-2 text-muted">
-            ▾
-          </span>
-          How was this calculated?
-        </summary>
-        <div className="px-4 pb-5 text-sm leading-6 text-muted sm:px-5">
-          <p>
-            The line-by-line arithmetic for these figures will be shown here. It
-            will use the same inputs: hours, deliveries, fees, VAT treatment when
-            2026 mode is selected, vehicle cost, and the tax, insurance,
-            invoicing, YEL, and other amounts under more detailed settings.
+      <CalculationBreakdown result={result} taxLabel={taxLabel} />
+    </section>
+  );
+}
+
+function CalculationBreakdown({
+  result,
+  taxLabel,
+}: {
+  result: Result;
+  taxLabel: string;
+}) {
+  return (
+    <details className="disclosure border-t border-line">
+      <summary className="cursor-pointer px-4 py-4 text-sm font-medium sm:px-5">
+        <span aria-hidden className="when-closed mr-2 text-muted">
+          ▸
+        </span>
+        <span aria-hidden className="when-open mr-2 text-muted">
+          ▾
+        </span>
+        How was this calculated?
+      </summary>
+      <div className="space-y-3 border-t border-line px-4 py-4 text-xs leading-5 text-muted sm:px-5">
+        <div>
+          <p className="font-medium text-ink">1. Monthly shifts &amp; hours</p>
+          <p className="font-mono tabular-nums">
+            Shifts: {formatQuantity(result.daysPerWeekUsed)} days ×{" "}
+            {formatQuantity(WEEKS_PER_MONTH)} weeks ={" "}
+            {formatQuantity(result.shiftsPerMonth)} shifts
+          </p>
+          <p className="font-mono tabular-nums">
+            Online hours: {formatQuantity(result.hoursOnlinePerShift)} h ×{" "}
+            {formatQuantity(result.shiftsPerMonth)} shifts ={" "}
+            {formatQuantity(result.monthlyOnlineHours)} h/month
+          </p>
+          <p className="font-mono tabular-nums">
+            Active hours/shift:{" "}
+            {result.overrideActiveHours
+              ? `manual override (${formatQuantity(result.rawActiveHoursPerShift)} h)`
+              : `${formatQuantity(result.deliveriesPerShift)} deliveries × ${formatQuantity(result.activeMinutesPerDelivery)} min ÷ 60 = ${formatQuantity(result.activeHoursFromMinutes)} h`}
+            {result.activeHoursClamped
+              ? ` → capped to ${formatQuantity(result.activeHoursPerShift)} h (online hours/day)`
+              : ` → ${formatQuantity(result.activeHoursPerShift)} h`}
+          </p>
+          <p className="font-mono tabular-nums">
+            Active hours/month: {formatQuantity(result.activeHoursPerShift)} h ×{" "}
+            {formatQuantity(result.shiftsPerMonth)} shifts ={" "}
+            {formatQuantity(result.monthlyActiveHours)} h/month
           </p>
         </div>
-      </details>
-    </section>
+
+        <div>
+          <p className="font-medium text-ink">
+            2. Deliveries, kilometres &amp; monthly gross
+          </p>
+          <p className="font-mono tabular-nums">
+            Deliveries: {formatQuantity(result.deliveriesPerShift)} ×{" "}
+            {formatQuantity(result.shiftsPerMonth)} shifts ={" "}
+            {formatQuantity(result.monthlyDeliveries)}/month; Distance:{" "}
+            {formatQuantity(result.monthlyDeliveries)} ×{" "}
+            {formatQuantity(result.kmPerDelivery)} km ={" "}
+            {formatQuantity(result.monthlyKilometres)} km/month
+          </p>
+          <p className="font-mono tabular-nums">
+            Delivery fees/shift: {formatQuantity(result.deliveriesPerShift)} ×{" "}
+            {formatEuro(result.averageDeliveryFee)} ={" "}
+            {formatEuro(result.feeEnteredPerShift)}
+            {result.vatApplied
+              ? ` ÷ 1.255 = ${formatEuro(result.feeCountedPerShift)} (25.5% VAT removed: ${formatEuro(result.vatRemovedPerShift)}/shift)`
+              : ` → ${formatEuro(result.feeCountedPerShift)}`}
+          </p>
+          <p className="font-mono tabular-nums">
+            Shift gross: {formatEuro(result.feeCountedPerShift)} fees +{" "}
+            {formatEuro(result.tipsPerShift)} tips ={" "}
+            {formatEuro(result.grossPerShift)}
+          </p>
+          <p className="font-mono tabular-nums">
+            Monthly gross: {formatEuro(result.grossPerShift)} ×{" "}
+            {formatQuantity(result.shiftsPerMonth)} shifts ={" "}
+            {formatEuro(result.monthlyGross)}
+          </p>
+        </div>
+
+        <div>
+          <p className="font-medium text-ink">
+            3. Costs, deductions &amp; estimated withholding
+          </p>
+          <p className="font-mono tabular-nums">
+            Vehicle costs: {formatQuantity(result.monthlyKilometres)} km ×{" "}
+            {formatEuro(result.costPerKm)} = {formatEuro(result.monthlyVehicle)}
+          </p>
+          {result.regime === "2027" ? (
+            <p className="font-mono tabular-nums">
+              Pension &amp; unemployment insurance:{" "}
+              {formatEuro(result.monthlyGross)} ×{" "}
+              {formatPercent(result.pensionPercentUsed)} ={" "}
+              {formatEuro(result.monthlyPension)}
+            </p>
+          ) : (
+            <>
+              <p className="font-mono tabular-nums">
+                Invoicing service fee: {formatEuro(result.monthlyGross)} ×{" "}
+                {formatPercent(result.invoicingPercentUsed)} ={" "}
+                {formatEuro(result.monthlyInvoicing)}
+              </p>
+              <p className="font-mono tabular-nums">
+                YEL pension estimate:{" "}
+                {result.yelEnabled
+                  ? `${formatEuro(result.monthlyYel)} (enabled)`
+                  : `${formatEuro(0)} (off)`}
+              </p>
+            </>
+          )}
+          <p className="font-mono tabular-nums">
+            Other monthly expenses: {formatEuro(result.monthlyOtherExpenses)}
+          </p>
+          <p className="font-mono tabular-nums">
+            {taxLabel}: {formatEuro(result.monthlyGross)} ×{" "}
+            {formatPercent(result.taxPercentUsed)} ={" "}
+            {formatEuro(result.monthlyTax)}
+          </p>
+        </div>
+
+        <div>
+          <p className="font-medium text-ink">4. Estimated amount &amp; rates</p>
+          <p className="font-mono tabular-nums">
+            Estimated monthly: {formatEuro(result.monthlyGross)} −{" "}
+            {formatEuro(result.monthlyVehicle)} −{" "}
+            {formatEuro(result.monthlyTax)} −{" "}
+            {formatEuro(result.monthlyOtherBucket)} ={" "}
+            {formatEuro(result.monthlyEstimated)}
+          </p>
+          {result.shortfall > 0.005 ? (
+            <p className="font-mono tabular-nums text-shortfall">
+              Shortfall: {formatEuro(result.shortfall)} (costs and withholding
+              exceed monthly gross)
+            </p>
+          ) : null}
+          <p className="font-mono tabular-nums">
+            Gross/online h: {formatEuro(result.grossPerOnlineHour)} ·
+            Gross/active h: {formatEuro(result.grossPerActiveHour)} · After
+            vehicle/online h: {formatEuro(result.afterVehiclePerOnlineHour)} ·
+            Estimated/online h: {formatEuro(result.estimatedPerOnlineHour)}
+          </p>
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -647,14 +796,23 @@ function Metric({
   return (
     <div className="border-b border-line px-4 py-3 last:border-b-0 sm:px-5 sm:odd:border-r sm:[&:nth-last-child(-n+2)]:border-b-0">
       <dt className="text-xs leading-5 text-muted">{label}</dt>
-      <dd className="mt-1 font-mono text-lg tabular-nums text-ink" data-testid={testId}>
+      <dd
+        className="mt-1 font-mono text-lg tabular-nums text-ink"
+        data-testid={testId}
+      >
         {value}
       </dd>
     </div>
   );
 }
 
-function StackedChart({ result, taxLabel }: { result: Result; taxLabel: string }) {
+function StackedChart({
+  result,
+  taxLabel,
+}: {
+  result: Result;
+  taxLabel: string;
+}) {
   const estimatedSlice = Math.max(0, result.monthlyEstimated);
   const parts = [
     {
@@ -723,7 +881,10 @@ function StackedChart({ result, taxLabel }: { result: Result; taxLabel: string }
             : "Shares of monthly gross. The percentage is applied to monthly gross and is not reduced by expenses."}
       </p>
       <div className="mt-4" role="img" aria-label={aria}>
-        <div aria-hidden className="flex h-4 overflow-hidden rounded-sm bg-line">
+        <div
+          aria-hidden
+          className="flex h-4 overflow-hidden rounded-sm bg-line"
+        >
           {visible.map((part, index) => (
             <div
               key={part.key}
@@ -748,7 +909,10 @@ function StackedChart({ result, taxLabel }: { result: Result; taxLabel: string }
                 ? (Math.max(0, part.slice) / barTotal) * 100
                 : null;
           return (
-            <li key={part.key} className="flex items-start justify-between gap-3 text-sm">
+            <li
+              key={part.key}
+              className="flex items-start justify-between gap-3 text-sm"
+            >
               <span className="flex min-w-0 items-start gap-2">
                 <span
                   aria-hidden
