@@ -34,6 +34,28 @@ export default function Home() {
           </p>
         </header>
 
+        <section
+          aria-labelledby="how-calculator-works"
+          className="mb-6 border border-line bg-panel px-4 py-4 sm:px-5"
+        >
+          <h2
+            id="how-calculator-works"
+            className="text-base font-semibold tracking-tight"
+          >
+            How this calculator works
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Enter how many deliveries you expect to complete, how long you spend
+            online, and your estimated costs. The calculator estimates your
+            monthly earnings after those costs and estimated withholding.
+          </p>
+          <p className="mt-3 border border-line bg-paper px-3 py-2 text-xs leading-5 text-muted">
+            <strong className="font-semibold text-ink">Important:</strong>{" "}
+            Your delivery volume is an input. Changing your online hours alone
+            does not automatically change the number of deliveries.
+          </p>
+        </section>
+
         <EarningsCalculator />
 
         <section

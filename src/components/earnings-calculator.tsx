@@ -153,6 +153,24 @@ export function EarningsCalculator() {
               tag="assumption"
               suffix="deliveries"
             />
+
+            <div className="border-l-2 border-line pl-3">
+              <p className="text-xs leading-5 text-muted">
+                Implied delivery rate
+              </p>
+              <p className="mt-1 font-mono text-lg tabular-nums text-ink">
+                {result.hoursOnlinePerShift > 0
+                  ? `${formatQuantity(
+                      result.deliveriesPerShift / result.hoursOnlinePerShift,
+                    )} deliveries per online hour`
+                  : "Enter online hours to see the rate"}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                Based on your entered deliveries and online hours. This is an
+                assumption, not a forecast of actual delivery demand.
+              </p>
+            </div>
+
             <NumberField
               id="active-minutes"
               label="Average active minutes per delivery"
