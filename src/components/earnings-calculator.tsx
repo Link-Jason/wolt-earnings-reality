@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -37,7 +38,19 @@ const SLICE_COLOR = {
 
 export function EarningsCalculator() {
   const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [incomeGoal, setIncomeGoal] = useState("1500");
+
   const result = calculate(inputsFromDraft(draft));
+
+  // Compare the current work pattern with a 12-hour online day.
+  // All other inputs are kept unchanged.
+  const twelveHourResult = calculate(
+    inputsFromDraft({
+      ...draft,
+      hoursOnlinePerDay: "12",
+    }),
+  );
+
   const preset = vehiclePresetForCost(draft.costPerKm);
 
   function patch(partial: Partial<Draft>) {
@@ -414,7 +427,12 @@ export function EarningsCalculator() {
       </form>
 
       <div className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
-        <Results result={result} />
+        <Results
+          result={result}
+          twelveHourResult={twelveHourResult}
+          incomeGoal={incomeGoal}
+          onIncomeGoalChange={setIncomeGoal}
+        />
       </div>
     </div>
   );
@@ -489,13 +507,61 @@ function Switch({
   );
 }
 
-function Results({ result }: { result: Result }) {
+function Results({
+  result,
+  twelveHourResult,
+  incomeGoal,
+  onIncomeGoalChange,
+}: {
+  result: Result;
+  twelveHourResult: Result;
+  incomeGoal: string;
+  onIncomeGoalChange: (value: string) => void;
+}) {
   const taxLabel =
     result.regime === "2027" ? "Estimated tax withholding" : "Estimated tax";
   const afterLabel =
     result.regime === "2027"
       ? "After entered costs and estimated withholding."
       : "After entered costs and the estimated tax rate.";
+
+  const incomeGoalAmount = toNonNegative(incomeGoal);
+
+  // Monthly YEL and other entered expenses stay fixed in the goal estimate.
+  const fixedMonthlyExpenses =
+    result.monthlyYel + result.monthlyOtherExpenses;
+
+  // These amounts vary with gross earnings and delivery volume.
+  const variableMonthlyRemainder =
+    result.monthlyGross -
+    result.monthlyVehicle -
+    result.monthlyTax -
+    result.monthlyPension -
+    result.monthlyInvoicing;
+
+  const variablePerOnlineHour =
+    result.monthlyOnlineHours > 0
+      ? variableMonthlyRemainder / result.monthlyOnlineHours
+      : 0;
+
+  const canEstimateGoal =
+    variablePerOnlineHour > 0 && result.shiftsPerMonth > 0;
+
+  const requiredOnlineHours = canEstimateGoal
+    ? (incomeGoalAmount + fixedMonthlyExpenses) / variablePerOnlineHour
+    : 0;
+
+  const deliveriesPerOnlineHour =
+    result.monthlyOnlineHours > 0
+      ? result.monthlyDeliveries / result.monthlyOnlineHours
+      : 0;
+
+  const requiredDeliveries = requiredOnlineHours * deliveriesPerOnlineHour;
+
+  const requiredHoursPerDay =
+    result.shiftsPerMonth > 0
+      ? requiredOnlineHours / result.shiftsPerMonth
+      : 0;
 
   return (
     <section
@@ -634,6 +700,115 @@ function Results({ result }: { result: Result }) {
       <StackedChart result={result} taxLabel={taxLabel} />
 
       <CalculationBreakdown result={result} taxLabel={taxLabel} />
+
+      {/* Waiting-time reality check */}
+      <div className="border-t border-line px-4 py-5 sm:px-5">
+        <h3 className="text-sm font-semibold text-ink">
+          Waiting-time reality check
+        </h3>
+        <p className="mt-1 text-xs leading-5 text-muted">
+          What happens to your estimated hourly amount if the same delivery
+          volume takes 12 hours online instead of your current daily hours?
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="border border-line bg-white p-3">
+            <p className="text-xs leading-5 text-muted">Your current day</p>
+            <p className="mt-1 font-mono text-lg tabular-nums text-ink">
+              {formatEuro(result.estimatedPerOnlineHour)}
+            </p>
+            <p className="text-xs text-muted">
+              {formatQuantity(result.hoursOnlinePerShift)} h online
+            </p>
+          </div>
+
+          <div className="border border-line bg-white p-3">
+            <p className="text-xs leading-5 text-muted">12-hour day</p>
+            <p className="mt-1 font-mono text-lg tabular-nums text-ink">
+              {formatEuro(twelveHourResult.estimatedPerOnlineHour)}
+            </p>
+            <p className="text-xs text-muted">12 h online</p>
+          </div>
+        </div>
+
+        <p className="mt-3 text-xs leading-5 text-muted">
+          Both scenarios keep deliveries, fees, tips, vehicle costs and
+          deductions per shift unchanged. The monthly estimated amount is
+          therefore unchanged; the difference is how many online hours are
+          spent earning it. This is an illustration, not a forecast of
+          delivery demand.
+        </p>
+      </div>
+
+      {/* Monthly income goal */}
+      <div className="border-t border-line px-4 py-5 sm:px-5">
+        <h3 className="text-sm font-semibold text-ink">
+          How much would you need to work?
+        </h3>
+        <p className="mt-1 text-xs leading-5 text-muted">
+          Set a monthly target for the estimated amount remaining after
+          entered costs and deductions.
+        </p>
+
+        <div className="mt-4">
+          <NumberField
+            id="monthly-income-goal"
+            label="Monthly income goal"
+            value={incomeGoal}
+            onChange={onIncomeGoalChange}
+            tag="assumption"
+            prefix="€"
+            money
+          />
+        </div>
+
+        {canEstimateGoal ? (
+          <div className="mt-4 space-y-3">
+            <div className="border border-line bg-white p-3">
+              <p className="text-xs text-muted">
+                Estimated online hours needed per month
+              </p>
+              <p className="mt-1 font-mono text-2xl tabular-nums text-ink">
+                {formatQuantity(requiredOnlineHours)} h
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="border border-line bg-white p-3">
+                <p className="text-xs leading-5 text-muted">
+                  Average online hours per working day
+                </p>
+                <p className="mt-1 font-mono text-lg tabular-nums text-ink">
+                  {formatQuantity(requiredHoursPerDay)} h
+                </p>
+              </div>
+
+              <div className="border border-line bg-white p-3">
+                <p className="text-xs leading-5 text-muted">
+                  Estimated deliveries per month
+                </p>
+                <p className="mt-1 font-mono text-lg tabular-nums text-ink">
+                  {formatQuantity(requiredDeliveries, 0)}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs leading-5 text-muted">
+              This estimate uses your current delivery rate and estimated
+              variable earnings per online hour. Entered monthly YEL and
+              other monthly expenses stay fixed. It assumes your current
+              average earnings and delivery rate continue as you work more.
+              Actual demand, waiting time and earnings may differ.
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 border-l-2 border-line pl-3 text-xs leading-5 text-muted">
+            A reliable hours estimate is not available with the current
+            inputs. Enter positive online hours and earnings remaining
+            after variable costs and deductions to calculate a goal.
+          </p>
+        )}
+      </div>
     </section>
   );
 }
