@@ -222,6 +222,10 @@ export default function Home() {
             </div>
           </div>
         </section>
+        <p className="mt-6 text-xs leading-5 text-muted">
+          Independent project: Wolt Earnings Reality is independently created and
+          is not affiliated with, endorsed by, or officially connected to Wolt.
+        </p>
       </main>
     </div>
   );
